@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&display=swap");
+@import "tailwindcss";
+@theme {
+  --color-cream: #fbf6ec;
+  --color-paper: #fffdf8;
+  --color-ink: #321c17;
+  --color-muted: #75635d;
+  --color-brand: #bd301f;
+  --color-brand-dark: #8f2117;
+  --color-gold: #f2b544;
+  --color-line: #e8ddd0;
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+}
+@layer base {
+  body {
+    @apply m-0 bg-cream text-ink font-sans antialiased;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    @apply focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-gold;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    @apply w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply accent-brand;
+  }
+  label {
+    @apply text-sm font-semibold;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+  ::selection {
+    @apply bg-gold text-ink;
+  }
+}
