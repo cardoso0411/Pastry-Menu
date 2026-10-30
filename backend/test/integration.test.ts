@@ -168,6 +168,23 @@ test(
         });
       }
       const oid = duplicates[0].id;
+      const guestPayload = payload();
+      const guestCreated = await call("/orders/guest", "", "POST", guestPayload);
+      assert.equal(guestCreated.status, 201);
+      const guestOrder = await guestCreated.json() as { id: string };
+      const guestRepeat = await call("/orders/guest", "", "POST", guestPayload);
+      assert.equal((await guestRepeat.json() as { id: string }).id, guestOrder.id);
+      assert.equal((await call("/orders/guest", "", "POST", { ...payload(), phone: "123" })).status, 400);
+      assert.equal((await call("/orders/guest", "", "POST", { ...payload(), expectedTotal: 1 })).status, 409);
+      const guestList = await call("/orders/guest?phone=11999999999", "");
+      assert.equal(guestList.status, 200);
+      assert.deepEqual((await guestList.json() as { id: string }[]).map((order) => order.id), [guestOrder.id]);
+      assert.equal((await call(`/orders/guest/${oid}?phone=11999999999`, "")).status, 404);
+      assert.equal((await call(`/orders/guest/${guestOrder.id}?phone=11888888888`, "")).status, 404);
+      assert.equal((await call("/orders/guest?phone=123", "")).status, 400);
+      assert.equal((await call(`/admin/orders/${guestOrder.id}/status`, tokens.staff, "PATCH", { status: "em_preparo" })).status, 200);
+      const guestDetail = await call(`/orders/guest/${guestOrder.id}?phone=11999999999`, "");
+      assert.equal((await guestDetail.json() as { situacao: string }).situacao, "em_preparo");
       assert.equal((await call(`/orders/${oid}`, tokens.other)).status, 404);
       assert.equal((await call("/admin/orders", tokens.client)).status, 403);
       assert.equal((await call("/orders", "")).status, 401);

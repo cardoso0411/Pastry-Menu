@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { rateLimit } from "express-rate-limit";
 import { pool, rows, run, transaction, storeId, type DB } from "./db.js";
 import { catalog } from "./catalog.js";
 import {
@@ -46,7 +47,7 @@ export async function detail(db: DB, orderId: string) {
     ),
   };
 }
-export async function createOrder(clientId: string, input: unknown) {
+export async function createOrder(clientId: string | null, input: unknown) {
   const data = orderSchema.parse(input),
     sid = storeId(),
     requestHash = hash(JSON.stringify(data));
@@ -144,17 +145,80 @@ export async function createOrder(clientId: string, input: unknown) {
       "INSERT INTO historico_situacoes_pedido (estabelecimento_id,pedido_id,situacao_nova) VALUES (?,?,'recebido')",
       [sid, oid],
     );
-    await run(
-      db,
-      "UPDATE clientes SET celular=? WHERE id=? AND estabelecimento_id=?",
-      [data.phone, clientId, sid],
-    );
+    if (clientId)
+      await run(
+        db,
+        "UPDATE clientes SET celular=? WHERE id=? AND estabelecimento_id=?",
+        [data.phone, clientId, sid],
+      );
     return detail(db, oid);
   });
 }
 export const orders = Router();
-orders.use(requireClient);
-orders.get("/", async (req, res) =>
+const guestLimit = rateLimit({
+  windowMs: 60000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Muitas consultas. Aguarde um minuto." },
+});
+const guestPhone = (value: unknown) =>
+  z.string().regex(/^\d{11}$/, "Informe celular com DDD (11 dígitos).").parse(value);
+const guestView = (order: any) => ({
+  id: order.id,
+  numero_pedido: order.numero_pedido,
+  situacao: order.situacao,
+  criado_em: order.criado_em,
+  valor_total: order.valor_total,
+  celular_cliente: order.celular_cliente,
+  preferencia_pagamento: order.preferencia_pagamento,
+  observacoes: order.observacoes,
+  ...(order.items && {
+    items: order.items.map((item: any) => ({
+      id: item.id,
+      nome_produto_registrado: item.nome_produto_registrado,
+      nome_variante_registrada: item.nome_variante_registrada,
+      quantidade: item.quantidade,
+      valor_total_item: item.valor_total_item,
+      observacoes: item.observacoes,
+      extras: item.extras.map((extra: any) => ({
+        id: extra.id,
+        nome_adicional_registrado: extra.nome_adicional_registrado,
+      })),
+    })),
+    history: order.history.map((event: any) => ({
+      id: event.id,
+      situacao_nova: event.situacao_nova,
+      criado_em: event.criado_em,
+    })),
+    payments: order.payments.map((payment: any) => ({
+      id: payment.id,
+      situacao: payment.situacao,
+      metodo: payment.metodo,
+      valor: payment.valor,
+    })),
+  }),
+});
+orders.post("/guest", guestLimit, async (req, res) =>
+  res.status(201).json(guestView(await createOrder(null, req.body))),
+);
+orders.get("/guest", guestLimit, async (req, res) => {
+  const phone = guestPhone(req.query.phone);
+  res.json((await rows(pool,
+    "SELECT id,numero_pedido,situacao,criado_em,valor_total,celular_cliente,preferencia_pagamento,observacoes FROM pedidos WHERE estabelecimento_id=? AND cliente_id IS NULL AND celular_cliente=? ORDER BY id DESC LIMIT 200",
+    [storeId(), phone],
+  )).map(guestView));
+});
+orders.get("/guest/:id", guestLimit, async (req, res) => {
+  const phone = guestPhone(req.query.phone);
+  const [order] = await rows(pool,
+    "SELECT id FROM pedidos WHERE id=? AND estabelecimento_id=? AND cliente_id IS NULL AND celular_cliente=?",
+    [req.params.id, storeId(), phone],
+  );
+  if (!order) throw new AppError(404, "Pedido não encontrado.");
+  res.json(guestView(await detail(pool, order.id)));
+});
+orders.get("/", requireClient, async (req, res) =>
   res.json(
     await rows(
       pool,
@@ -163,10 +227,10 @@ orders.get("/", async (req, res) =>
     ),
   ),
 );
-orders.post("/", async (req, res) =>
+orders.post("/", requireClient, async (req, res) =>
   res.status(201).json(await createOrder(req.identity!.clientId, req.body)),
 );
-orders.get("/:id", async (req, res) => {
+orders.get("/:id", requireClient, async (req, res) => {
   const [own] = await rows(
     pool,
     "SELECT id FROM pedidos WHERE id=? AND estabelecimento_id=? AND cliente_id=?",

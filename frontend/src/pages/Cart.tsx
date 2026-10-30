@@ -14,17 +14,19 @@ import {
 import { Login } from "./Account";
 import { ProductImage } from "./Menu";
 import type { Order } from "../types";
+import { formatPhone, phoneDigits } from "../phone";
 export function CartPage() {
   const { cart, setCart, cartWarning, user, authLoading } = useStore(),
     navigate = useNavigate();
   const [phone, setPhone] = useState(""),
+    [checkoutMode, setCheckoutMode] = useState<"phone" | "google">("phone"),
     [preference, setPreference] = useState("caixa"),
     [notes, setNotes] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [updatedTotal, setUpdatedTotal] = useState<number | null>(null);
   const key = useRef(crypto.randomUUID()),
-    fingerprint = JSON.stringify({ cart, phone, preference, notes });
+    fingerprint = JSON.stringify({ cart, phone, preference, notes, checkoutMode });
   useEffect(() => {
     setPhone(user?.phone || "");
   }, [user?.phone]);
@@ -39,7 +41,7 @@ export function CartPage() {
     setError("");
     try {
       const order = await api<Order>(
-        "/orders",
+        checkoutMode === "phone" ? "/orders/guest" : "/orders",
         send("POST", {
           lines: cart.map(
             ({ productId, variantId, extras, quantity, notes }) => ({
@@ -58,7 +60,7 @@ export function CartPage() {
         }),
       );
       setCart([]);
-      navigate(`/pedidos/${order.id}`);
+      navigate(checkoutMode === "phone" ? `/pedidos/${order.id}?phone=${phone}` : `/pedidos/${order.id}`);
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof ApiError && e.details?.code === "PRICE_CHANGED") {
@@ -171,12 +173,16 @@ export function CartPage() {
                 Retirada no balcão · Pagamento presencial
               </p>
             </Panel>
-            {!user ? (
-              authLoading ? (
-                <p>Verificando sua conta…</p>
-              ) : (
-                <Login />
-              )
+            <Panel>
+              <h2 className="mb-4 text-2xl">Como deseja pedir?</h2>
+              <div className="space-y-3">
+                <label className="flex gap-3"><input type="radio" name="checkoutMode" checked={checkoutMode === "phone"} onChange={() => setCheckoutMode("phone")} /> Apenas com celular</label>
+                <label className="flex gap-3"><input type="radio" name="checkoutMode" checked={checkoutMode === "google"} onChange={() => setCheckoutMode("google")} /> Com minha conta Google</label>
+              </div>
+              {checkoutMode === "phone" && <p className="mt-4 text-sm text-muted">Seus pedidos poderão ser consultados por qualquer pessoa que saiba seu número de celular.</p>}
+            </Panel>
+            {checkoutMode === "google" && !user ? (
+              authLoading ? <p>Verificando sua conta…</p> : <Login />
             ) : (
               <Panel>
                 <form
@@ -188,21 +194,21 @@ export function CartPage() {
                 >
                   <h2 className="text-2xl">Finalizar pedido</h2>
                   <p className="text-sm text-muted">
-                    Olá, {user.name.split(" ")[0]}! Avisaremos o andamento por
-                    aqui.
+                    {checkoutMode === "google" && user ? `Olá, ${user.name.split(" ")[0]}! Acompanhe o andamento por aqui.` : "Informe seu celular para identificar e acompanhar seu pedido."}
                   </p>
                   <label className="block">
                     Celular com DDD
                     <input
                       className="mt-2"
                       inputMode="tel"
-                      pattern="[0-9]{11}"
-                      maxLength={11}
+                      pattern="\([0-9]{2}\) [0-9]{5}-[0-9]{4}"
+                      maxLength={15}
+                      placeholder="(11) 99999-9999"
                       required
                       disabled={busy}
-                      value={phone}
+                      value={formatPhone(phone)}
                       onChange={(e) =>
-                        setPhone(e.target.value.replace(/\D/g, ""))
+                        setPhone(phoneDigits(e.target.value))
                       }
                     />
                   </label>

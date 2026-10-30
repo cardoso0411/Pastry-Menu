@@ -8,6 +8,8 @@ import {
   Link,
   Outlet,
   useLocation,
+  useSearchParams,
+  useNavigate,
 } from "react-router-dom";
 import { ShoppingBag, UserRound } from "lucide-react";
 import { Provider, useStore } from "./state";
@@ -24,6 +26,7 @@ import {
   SettingsPage,
 } from "./pages/Admin";
 import "./index.css";
+import { formatPhone, phoneDigits } from "./phone";
 function ScrollTop() {
   const { pathname } = useLocation();
   React.useEffect(() => {
@@ -110,13 +113,26 @@ function StoreLayout() {
 }
 function OrderWrapper({ detail = false }: { detail?: boolean }) {
   const { user, authLoading } = useStore();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const guestPhone = params.get("phone") || "";
+  const [phone, setPhone] = React.useState(guestPhone);
   return (
     <main className="mx-auto max-w-6xl px-5 py-12">
       {authLoading ? (
         <p>Carregando…</p>
+      ) : guestPhone ? (
+        /^\d{11}$/.test(guestPhone) ? detail ? <OrderDetail guestPhone={guestPhone} /> : <OrderList guestPhone={guestPhone} /> : <Empty>Celular inválido.</Empty>
       ) : !user ? (
         <Empty>
-          <p>Entre para acompanhar seus pedidos.</p>
+          <p>Consulte seus pedidos feitos por celular ou entre com Google.</p>
+          <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); navigate(`/pedidos?phone=${phone}`); }}>
+            <label className="block">Celular com DDD
+              <input className="mt-2" inputMode="tel" pattern="\([0-9]{2}\) [0-9]{5}-[0-9]{4}" maxLength={15} placeholder="(11) 99999-9999" required value={formatPhone(phone)} onChange={(e) => setPhone(phoneDigits(e.target.value))} />
+            </label>
+            <p className="text-sm text-muted">Qualquer pessoa que saiba este número poderá consultar os pedidos feitos por celular.</p>
+            <button className={buttonClass}>Consultar pedidos</button>
+          </form>
           <Link className={`${buttonClass} mt-5`} to="/conta">
             Entrar com Google
           </Link>

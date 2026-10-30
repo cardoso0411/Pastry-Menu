@@ -3,6 +3,7 @@ import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import { Link } from "react-router-dom";
 import { api, send } from "../api";
 import { useStore } from "../state";
+import { formatPhone, phoneDigits } from "../phone";
 import {
   Button,
   ErrorBox,
@@ -135,10 +136,11 @@ export function AccountPage() {
                   className="mt-2"
                   inputMode="tel"
                   required
-                  pattern="[0-9]{11}"
-                  maxLength={11}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                  pattern="\([0-9]{2}\) [0-9]{5}-[0-9]{4}"
+                  maxLength={15}
+                  placeholder="(11) 99999-9999"
+                  value={formatPhone(phone)}
+                  onChange={(e) => setPhone(phoneDigits(e.target.value))}
                 />
               </label>
               {error && <ErrorBox message={error} />}

@@ -60,7 +60,8 @@ Checkout e edição do catálogo compartilham bloqueio transacional no estabelec
 ## Funcionalidades
 
 - Cardápio, busca, categorias, imagens, disponibilidade, variantes e adicionais por unidade.
-- Carrinho persistido no navegador, perfil, checkout com Google e histórico privado.
+- Carrinho persistido no navegador; checkout com celular ou Google. Pedidos Google têm histórico privado.
+- Pedidos feitos apenas com celular podem ser consultados pelo número informado, sem verificação por SMS. Qualquer pessoa que conheça o número pode consultar esses pedidos; pedidos Google não aparecem nessa busca.
 - Retirada no balcão; pagamento presencial; descontos zerados nesta etapa.
 - Preço revalidado no backend, com reconfirmação explícita quando houver mudança.
 - Chave idempotente evita pedido duplicado; reutilização com outro conteúdo é rejeitada.
@@ -85,6 +86,7 @@ No backend, `auth.ts` cuida de identidade e permissões, `catalog.ts` da leitura
 | `GET /api/menu` | Cardápio público e loja |
 | `/api/auth/config`, `/google`, `/me`, `/logout`, `/profile` | Configuração, login, sessão e perfil |
 | `GET/POST /api/orders`, `GET /api/orders/:id` | Pedidos do próprio cliente |
+| `GET/POST /api/orders/guest`, `GET /api/orders/guest/:id` | Criar e consultar pedidos sem Google; consultas exigem `phone` com 11 dígitos |
 | `GET /api/admin/orders`, `GET /api/admin/orders/:id` | Fila e detalhes para equipe |
 | `PATCH /api/admin/orders/:id/status` | Transições auditadas |
 | `POST /api/admin/orders/:id/payment` | Recebimento/estorno manual |

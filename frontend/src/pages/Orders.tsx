@@ -11,9 +11,9 @@ import {
   Title,
 } from "../components/ui";
 import type { Order } from "../types";
-export function OrderList({ admin = false }: { admin?: boolean }) {
+export function OrderList({ admin = false, guestPhone }: { admin?: boolean; guestPhone?: string }) {
   const { data, error, loading, refresh } = useResource<Order[]>(
-      admin ? "/admin/orders" : "/orders",
+      admin ? "/admin/orders" : guestPhone ? `/orders/guest?phone=${guestPhone}` : "/orders",
       true,
     ),
     [filter, setFilter] = useState("all");
@@ -51,7 +51,7 @@ export function OrderList({ admin = false }: { admin?: boolean }) {
           {list.map((o) => (
             <Link
               key={o.id}
-              to={admin ? `/admin/pedidos/${o.id}` : `/pedidos/${o.id}`}
+              to={admin ? `/admin/pedidos/${o.id}` : guestPhone ? `/pedidos/${o.id}?phone=${guestPhone}` : `/pedidos/${o.id}`}
               className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-paper p-5 transition hover:border-brand"
             >
               <div>
@@ -80,14 +80,14 @@ const next: Record<string, string[]> = {
   pronto: ["cliente_avisado", "finalizado"],
   cliente_avisado: ["finalizado"],
 };
-export function OrderDetail({ admin = false }: { admin?: boolean }) {
+export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; guestPhone?: string }) {
   const { id } = useParams(),
     {
       data: o,
       error,
       loading,
       refresh,
-    } = useResource<Order>(`${admin ? "/admin" : ""}/orders/${id}`, true),
+    } = useResource<Order>(admin ? `/admin/orders/${id}` : guestPhone ? `/orders/guest/${id}?phone=${guestPhone}` : `/orders/${id}`, true),
     [actionError, setActionError] = useState(""),
     [busy, setBusy] = useState(false),
     [method, setMethod] = useState("dinheiro");
@@ -114,7 +114,7 @@ export function OrderDetail({ admin = false }: { admin?: boolean }) {
     <>
       <Link
         className="text-sm font-bold text-brand"
-        to={admin ? "/admin/pedidos" : "/pedidos"}
+        to={admin ? "/admin/pedidos" : guestPhone ? `/pedidos?phone=${guestPhone}` : "/pedidos"}
       >
         ← Voltar aos pedidos
       </Link>
