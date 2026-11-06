@@ -23,7 +23,7 @@ type State = {
 const Context = createContext<State>(null!);
 function readCart(): CartLine[] {
   try {
-    const data = JSON.parse(localStorage.getItem("pastry-cart") || "[]");
+    const data = JSON.parse(localStorage.getItem(cartKey()) || "[]");
     return Array.isArray(data)
       ? data
           .filter(
@@ -44,6 +44,7 @@ function readCart(): CartLine[] {
     return [];
   }
 }
+function cartKey() { return `pastry-cart:${window.location.pathname.match(/^\/lojas\/([a-z0-9-]+)/)?.[1] || "legacy"}`; }
 export function Provider({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<Menu | null>(null),
     [menuError, setMenuError] = useState("");
@@ -78,7 +79,7 @@ export function Provider({ children }: { children: ReactNode }) {
   function setCart(lines: CartLine[]) {
     updateCart(lines);
     try {
-      localStorage.setItem("pastry-cart", JSON.stringify(lines));
+      localStorage.setItem(cartKey(), JSON.stringify(lines));
       setCartWarning("");
     } catch {
       setCartWarning(

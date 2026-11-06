@@ -67,9 +67,9 @@ export function Logo() {
         <Star fill="currentColor" size={23} />
       </span>
       <span className="leading-tight">
-        <strong className="block font-display text-lg">PASTELARIA</strong>
+        <strong className="block font-display text-lg">PASTRY</strong>
         <span className="block text-xs font-bold tracking-[.35em] text-brand">
-          ESTRELA
+          MENU
         </span>
       </span>
     </span>

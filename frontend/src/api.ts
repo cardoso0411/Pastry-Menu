@@ -13,7 +13,8 @@ export async function api<T = any>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    const slug = window.location.pathname.match(/^\/lojas\/([a-z0-9-]+)/)?.[1];
+    response = await fetch(`/api${path.startsWith("/global/") || !slug ? "" : `/stores/${slug}`}${path}`, {
       credentials: "same-origin",
       ...options,
       headers:
@@ -51,6 +52,8 @@ export const labels: Record<string, string> = {
   em_preparo: "Em preparo",
   pronto: "Pronto para retirar",
   cliente_avisado: "Cliente avisado",
+  em_entrega: "Em entrega",
+  entregue: "Entregue",
   finalizado: "Finalizado",
   cancelado: "Cancelado",
 };

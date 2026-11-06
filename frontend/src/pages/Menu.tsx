@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
 import { ArrowRight, Clock, Search, ShoppingBag, Star } from "lucide-react";
 import { useStore } from "../state";
 import { money, toCents } from "../api";
@@ -88,6 +89,8 @@ function Card({ product }: { product: Product }) {
   );
 }
 export function MenuPage({ home = false }: { home?: boolean }) {
+  const [params] = useSearchParams();
+  useEffect(() => { const id = params.get("campanha"); if (id && /^\d+$/.test(id)) sessionStorage.setItem(`pastry-campaign:${window.location.pathname.split("/")[2]}`, id); }, [params]);
   const { menu, menuError, refreshMenu } = useStore(),
     [query, setQuery] = useState(""),
     [category, setCategory] = useState("all");
@@ -116,7 +119,7 @@ export function MenuPage({ home = false }: { home?: boolean }) {
               </h1>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
                 Escolha seu pastel favorito, monte seu pedido e retire quentinho
-                na Pastelaria Estrela.
+                na {menu?.store.nome || "loja"}.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-5">
                 <Link to="/cardapio" className={buttonClass}>
@@ -152,13 +155,13 @@ export function MenuPage({ home = false }: { home?: boolean }) {
             </div>
           </section>
           <div className="border-y border-line bg-paper py-5 text-center text-sm font-semibold text-muted">
-            Escolha com calma. Personalize do seu jeito. Retire na Estrela.
+            Escolha com calma. Personalize do seu jeito. Retire na {menu?.store.nome || "loja"}.
           </div>
         </>
       )}
       <section className="mx-auto max-w-6xl px-5 py-12">
         <Title
-          eyebrow={home ? "Da nossa cozinha para você" : "Pastelaria Estrela"}
+          eyebrow={home ? "Da nossa cozinha para você" : menu?.store.nome || "Cardápio"}
         >
           {home ? "Encontre seu próximo favorito" : "Nosso cardápio"}
         </Title>

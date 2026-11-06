@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, send, labels, money, toCents } from "../api";
-import { useResource } from "../state";
+import { useResource, useStore } from "../state";
 import {
   Button,
   Empty,
@@ -77,10 +77,14 @@ export function OrderList({ admin = false, guestPhone }: { admin?: boolean; gues
 const next: Record<string, string[]> = {
   recebido: ["em_preparo"],
   em_preparo: ["pronto"],
-  pronto: ["cliente_avisado", "finalizado"],
+  pronto: ["cliente_avisado", "em_entrega", "finalizado"],
   cliente_avisado: ["finalizado"],
+  em_entrega: ["entregue"],
+  entregue: ["finalizado"],
 };
 export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; guestPhone?: string }) {
+  const { user } = useStore();
+  const [rating, setRating] = useState(5), [comment, setComment] = useState(""), [reviewMessage, setReviewMessage] = useState("");
   const { id } = useParams(),
     {
       data: o,
@@ -119,7 +123,7 @@ export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; gu
         ← Voltar aos pedidos
       </Link>
       <div className="mt-6">
-        <Title eyebrow="Retirada no balcão">Pedido #{o.numero_pedido}</Title>
+        <Title eyebrow={o.modalidade === "entrega" ? "Entrega" : "Retirada no balcão"}>Pedido #{o.numero_pedido}</Title>
       </div>
       {error && <ErrorBox message={error} retry={refresh} />}
       <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -167,10 +171,11 @@ export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; gu
           )}
           <p className="mt-5 text-sm text-muted">
             Celular: {o.celular_cliente} ·{" "}
-            {o.preferencia_pagamento === "caixa"
+            {o.metodo_solicitado || (o.preferencia_pagamento === "caixa"
               ? "Pagar no caixa"
-              : "Pagar na maquininha"}
+              : "Pagar na maquininha")}
           </p>
+          {o.modalidade === "entrega" && <p>Endereço: {o.endereco_entrega} · Taxa: {money(toCents(o.taxa_entrega || "0"))}</p>}
           <p className="mt-3 text-sm font-semibold">
             {paid
               ? "Pagamento confirmado"
@@ -190,7 +195,7 @@ export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; gu
               <h2 className="mb-4 text-2xl">Operar pedido</h2>
               {actionError && <ErrorBox message={actionError} />}
               <div className="flex flex-wrap gap-2">
-                {next[o.situacao]?.map((s) => (
+                {next[o.situacao]?.filter(s => o.modalidade === "entrega" ? s !== "cliente_avisado" && (s !== "finalizado" || o.situacao === "entregue") : !["em_entrega", "entregue"].includes(s)).map((s) => (
                   <Button
                     disabled={
                       busy ||
@@ -290,6 +295,7 @@ export function OrderDetail({ admin = false, guestPhone }: { admin?: boolean; gu
               ))}
             </ol>
           </Panel>
+          {!admin && !guestPhone && user && o.situacao === "finalizado" && <Panel><h2 className="text-2xl">Avalie sua experiência</h2><form onSubmit={async e => { e.preventDefault(); try { await api("/reviews", send("POST", { orderId: o.id, rating, comment })); setReviewMessage("Avaliação registrada. Obrigado!"); } catch (e) { setReviewMessage((e as Error).message); } }}><label>Nota<select value={rating} onChange={e => setRating(Number(e.target.value))}>{[5,4,3,2,1].map(n => <option key={n} value={n}>{n} estrelas</option>)}</select></label><label>Comentário<textarea maxLength={1000} value={comment} onChange={e => setComment(e.target.value)}/></label><Button>Avaliar</Button><p role="status">{reviewMessage}</p></form></Panel>}
         </div>
       </div>
     </>

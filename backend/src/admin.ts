@@ -109,7 +109,7 @@ admin.get("/store", requireManager, async (_req, res) =>
     (
       await rows(
         pool,
-        "SELECT nome,telefone FROM estabelecimentos WHERE id=?",
+        "SELECT nome,telefone,descricao,url_imagem,tempo_min,tempo_max,taxa_entrega,pedido_minimo,frete_gratis_acima FROM estabelecimentos WHERE id=?",
         [storeId()],
       )
     )[0],
@@ -120,11 +120,25 @@ admin.patch("/store", requireManager, async (req, res) => {
     .object({
       nome: z.string().trim().min(1).max(160),
       telefone: z.string().max(30).nullable(),
+      descricao: z.string().max(1000).nullable().optional(),
+      url_imagem: z.string().max(2048).nullable().optional(),
+      tempo_min: z.number().int().nonnegative().max(1440).nullable().optional(),
+      tempo_max: z.number().int().nonnegative().max(1440).nullable().optional(),
+      taxa_entrega: z.number().nonnegative().optional(),
+      pedido_minimo: z.number().nonnegative().optional(),
+      frete_gratis_acima: z.number().nonnegative().nullable().optional(),
     })
     .parse(req.body);
-  await run(pool, "UPDATE estabelecimentos SET nome=?,telefone=? WHERE id=?", [
+  await run(pool, "UPDATE estabelecimentos SET nome=?,telefone=?,descricao=COALESCE(?,descricao),url_imagem=COALESCE(?,url_imagem),tempo_min=COALESCE(?,tempo_min),tempo_max=COALESCE(?,tempo_max),taxa_entrega=COALESCE(?,taxa_entrega),pedido_minimo=COALESCE(?,pedido_minimo),frete_gratis_acima=? WHERE id=?", [
     d.nome,
     d.telefone,
+    d.descricao ?? null,
+    d.url_imagem ?? null,
+    d.tempo_min ?? null,
+    d.tempo_max ?? null,
+    d.taxa_entrega ?? null,
+    d.pedido_minimo ?? null,
+    d.frete_gratis_acima ?? null,
     storeId(),
   ]);
   res.json({ ok: true });

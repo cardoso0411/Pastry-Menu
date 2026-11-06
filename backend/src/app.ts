@@ -6,9 +6,11 @@ import { ZodError } from "zod";
 import { auth, identify } from "./auth.js";
 import { admin, uploadDir } from "./admin.js";
 import { orders, adminOrders } from "./orders.js";
-import { pool, rows, storeId } from "./db.js";
+import { pool, rows, storeId, selectStore, currentStore } from "./db.js";
 import { catalog } from "./catalog.js";
 import { AppError } from "./domain.js";
+import { global } from "./global.js";
+import { market, storeExtras } from "./market.js";
 export const app = express();
 app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "same-origin" } }));
@@ -36,12 +38,20 @@ app.use(
   "/uploads",
   express.static(uploadDir, { index: false, dotfiles: "deny" }),
 );
-app.use("/api", identify);
-app.use("/api/auth", auth);
-app.get("/api/menu", async (_req, res) => {
+app.use("/api/global", global);
+app.use("/api", market);
+app.get("/api/default-store", async (_req, res) => {
+  const id = process.env.ESTABELECIMENTO_ID;
+  const [store] = id ? await rows(pool, "SELECT identificador_url slug FROM estabelecimentos WHERE id=? AND ativo=1", [id]) : [];
+  res.json({ slug: store?.slug || null });
+});
+const storeRouter = express.Router();
+storeRouter.use(identify);
+storeRouter.use("/auth", auth);
+storeRouter.get("/menu", async (_req, res) => {
   const [store] = await rows(
     pool,
-    "SELECT id,nome,telefone,ativo FROM estabelecimentos WHERE id=?",
+    "SELECT id,nome,identificador_url slug,telefone,ativo,descricao,url_imagem,tempo_min,tempo_max,taxa_entrega,pedido_minimo,frete_gratis_acima FROM estabelecimentos WHERE id=?",
     [storeId()],
   );
   if (!store?.ativo)
@@ -56,9 +66,12 @@ app.get("/api/menu", async (_req, res) => {
     ),
   });
 });
-app.use("/api/orders", orders);
-app.use("/api/admin/orders", adminOrders);
-app.use("/api/admin", admin);
+storeRouter.use("/orders", orders);
+storeRouter.use("/admin/orders", adminOrders);
+storeRouter.use(storeExtras);
+storeRouter.use("/admin", admin);
+app.use("/api/stores/:slug", selectStore, (req, _res, next) => currentStore() ? next() : next(new AppError(404, "Loja não encontrada.")), storeRouter);
+app.use("/api", storeRouter);
 app.use("/api", (_req, res) =>
   res.status(404).json({ message: "Rota não encontrada." }),
 );

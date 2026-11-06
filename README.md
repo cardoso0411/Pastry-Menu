@@ -1,6 +1,6 @@
-# Pastry Menu — Pastelaria Estrela
+# Pastry Menu
 
-Cardápio e gestão local com React, TypeScript, Tailwind CSS, Express e MySQL 8.0. Identidade visual baseada no protótipo fornecido; dados operacionais vêm do banco, sem autenticação ou pedidos simulados.
+Vitrine de lojas, cardápio e gestão com React, TypeScript, Bootstrap 5, Express e MySQL 8.0. A página inicial usa os estabelecimentos ativos do banco e o visual da referência do Figma; campanhas, avaliações e pedidos usam dados reais.
 
 ## Iniciar
 
@@ -18,7 +18,8 @@ Se `.env.backend` já existir, edite sem sobrescrever. O backend lê `backend/.e
 | `DB_HOST`, `DB_PORT` | `localhost`, `3306` |
 | `DB_NAME` | Nome exato do banco, inicialmente `Pastry_menu` |
 | `DB_USER`, `DB_PASSWORD` | Usuário e senha locais |
-| `ESTABELECIMENTO_ID` | ID real da Pastelaria Estrela |
+| `ESTABELECIMENTO_ID` | ID da loja usada apenas por links legados e testes antigos |
+| `PLATFORM_ADMIN_EMAIL` | E-mail Google verificado do administrador global que cadastra e destaca lojas |
 | `GOOGLE_CLIENT_ID` | Client ID OAuth Google para aplicação web |
 | `OWNER_EMAIL` | E-mail Google verificado do proprietário inicial |
 | `APP_ORIGIN` | `http://localhost:5173` |
@@ -37,7 +38,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Abra **http://localhost:5173**. A API roda em `http://127.0.0.1:3001`, pelo proxy do Vite. Use `localhost:5173` para corresponder à origem da API e do Google. A porta é fixa; outro processo na porta deve ser encerrado antes. Nunca coloque a senha do banco no frontend ou no Git.
+Abra **http://localhost:5173** para ver todas as lojas. Cada cardápio usa `/lojas/:slug`, onde `slug` é `estabelecimentos.identificador_url`. A administração da plataforma fica em `/plataforma`; a administração de uma loja, em `/lojas/:slug/admin`. A API roda em `http://127.0.0.1:3001`, pelo proxy do Vite. Use `localhost:5173` para corresponder à origem da API e do Google. Nunca coloque a senha do banco no frontend ou no Git.
 
 ## Login Google e equipe
 
@@ -59,10 +60,14 @@ Checkout e edição do catálogo compartilham bloqueio transacional no estabelec
 
 ## Funcionalidades
 
+- Vitrine com categorias de produtos, campanhas ativas, lojas recomendadas, filtros, favoritos e avaliações de pedidos concluídos.
+- Conta Google única; permissões da equipe e dados de pedidos isolados por loja. O administrador global cria lojas e indica o proprietário inicial.
+- Retirada ou entrega com taxa fixa, pedido mínimo e campanhas validadas no servidor. PIX, cartão e dinheiro são confirmados manualmente pela equipe.
+
 - Cardápio, busca, categorias, imagens, disponibilidade, variantes e adicionais por unidade.
 - Carrinho persistido no navegador; checkout com celular ou Google. Pedidos Google têm histórico privado.
 - Pedidos feitos apenas com celular podem ser consultados pelo número informado, sem verificação por SMS. Qualquer pessoa que conheça o número pode consultar esses pedidos; pedidos Google não aparecem nessa busca.
-- Retirada no balcão; pagamento presencial; descontos zerados nesta etapa.
+- Retirada no balcão ou entrega; descontos de campanhas são aplicados pelo servidor.
 - Preço revalidado no backend, com reconfirmação explícita quando houver mudança.
 - Chave idempotente evita pedido duplicado; reutilização com outro conteúdo é rejeitada.
 - Fila e acompanhamento atualizados a cada dez segundos enquanto a página estiver visível.
@@ -76,24 +81,20 @@ Checkout e edição do catálogo compartilham bloqueio transacional no estabelec
 
 ## Estrutura e contratos
 
-`frontend/src/pages` contém cardápio, conta, carrinho, pedidos e administração; `components` reúne elementos visuais. `state.tsx` mantém sessão, carrinho e consultas periódicas. O tema Tailwind preserva creme, vermelho e amarelo do protótipo.
+`frontend/src/pages` contém vitrine, cardápio, conta, carrinho, pedidos e administração; `components` reúne elementos visuais. `state.tsx` mantém sessão, carrinho por loja e consultas periódicas. O Bootstrap e o CSS local reproduzem a paleta e a composição do protótipo. As classes de compatibilidade em `index.css` mantêm as telas internas enquanto seus próximos desenhos são fornecidos.
 
 No backend, `auth.ts` cuida de identidade e permissões, `catalog.ts` da leitura relacional, `orders.ts` das transações, `admin.ts` da gestão, `domain.ts` das regras e `db.ts` do pool/transações.
 
 | API | Função |
 | --- | --- |
 | `GET /api/health` | Processo disponível; não verifica banco |
-| `GET /api/menu` | Cardápio público e loja |
-| `/api/auth/config`, `/google`, `/me`, `/logout`, `/profile` | Configuração, login, sessão e perfil |
-| `GET/POST /api/orders`, `GET /api/orders/:id` | Pedidos do próprio cliente |
-| `GET/POST /api/orders/guest`, `GET /api/orders/guest/:id` | Criar e consultar pedidos sem Google; consultas exigem `phone` com 11 dígitos |
-| `GET /api/admin/orders`, `GET /api/admin/orders/:id` | Fila e detalhes para equipe |
-| `PATCH /api/admin/orders/:id/status` | Transições auditadas |
-| `POST /api/admin/orders/:id/payment` | Recebimento/estorno manual |
-| `/api/admin/products`, `categories`, `variants`, `groups`, `extras` | GET/POST; PUT/DELETE por ID, gerência |
-| `PUT /api/admin/products/:id/groups` | Vínculos de adicionais |
-| `POST /api/admin/upload` | Multipart, campo `image` |
-| `/api/admin/metrics`, `/customers`, `/store` | Indicadores, clientes e informações da loja |
+| `GET /api/stores` | Diretório público de lojas, categorias e campanhas |
+| `/api/stores/:slug/*` | Cardápio, pedidos, avaliações e administração da loja selecionada |
+| `/api/global/auth/*`, `/api/global/favorites/*`, `/api/global/platform/stores` | Conta única, favoritos e cadastro de lojas |
+| `GET /api/stores/:slug/menu` | Cardápio público e dados da loja |
+| `/api/stores/:slug/orders/*` | Pedidos da loja, inclusive consultas por celular |
+| `/api/stores/:slug/reviews` | Avaliações após pedido concluído |
+| `/api/stores/:slug/admin/*` | Gestão da loja, campanhas e operação dos pedidos |
 
 IDs BIGINT são strings; preços são strings decimais. No checkout, `expectedTotal` é inteiro em centavos. Cliente não define preços persistidos, permissões ou estabelecimento. Erros usam `{ message, details? }`; mudança de preço informa `PRICE_CHANGED` e o novo total. Pedidos listam os 200 mais recentes; indicadores abrangem todo o período.
 
@@ -118,4 +119,4 @@ A suíte cria um banco aleatório `pastry_menu_test_*`, importa o esquema **some
 
 Valide manualmente com Google: entrar como proprietário; cadastrar produto, variante, grupo e adicional; vincular o grupo; enviar imagem; entrar como cliente; pedir; avançar na fila; registrar pagamento; finalizar e consultar histórico. Verifique também celular, teclado, erros de conexão, indisponibilidade e mudança de preço.
 
-Builds ficam em `frontend/dist` e `backend/dist`. `npm run start -w backend` inicia a API compilada; o uso local conjunto é `npm run dev`. Entrega, hospedagem, múltiplas lojas, GA4 e IoT ficam fora desta versão.
+Builds ficam em `frontend/dist` e `backend/dist`. `npm run start -w backend` inicia a API compilada; o uso local conjunto é `npm run dev`. Hospedagem, pagamento online, GA4 e IoT ficam fora desta versão.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Trash2 } from "lucide-react";
-import { api, ApiError, money, send } from "../api";
+import { api, ApiError, money, send, toCents } from "../api";
 import { useStore } from "../state";
 import {
   Button,
@@ -16,17 +16,23 @@ import { ProductImage } from "./Menu";
 import type { Order } from "../types";
 import { formatPhone, phoneDigits } from "../phone";
 export function CartPage() {
-  const { cart, setCart, cartWarning, user, authLoading } = useStore(),
+  const { cart, setCart, cartWarning, user, authLoading, menu } = useStore(),
     navigate = useNavigate();
   const [phone, setPhone] = useState(""),
     [checkoutMode, setCheckoutMode] = useState<"phone" | "google">("phone"),
     [preference, setPreference] = useState("caixa"),
+    [paymentMethod, setPaymentMethod] = useState("dinheiro"),
+    [modality, setModality] = useState<"retirada" | "entrega">("retirada"),
+    [address, setAddress] = useState(""),
+    [campaigns, setCampaigns] = useState<{ id: string; titulo: string; tipo: string; valor: string; pedido_minimo: string }[]>([]),
+    [campaignId, setCampaignId] = useState(""),
     [notes, setNotes] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [updatedTotal, setUpdatedTotal] = useState<number | null>(null);
   const key = useRef(crypto.randomUUID()),
-    fingerprint = JSON.stringify({ cart, phone, preference, notes, checkoutMode });
+    fingerprint = JSON.stringify({ cart, phone, preference, paymentMethod, modality, address, campaignId, notes, checkoutMode });
+  useEffect(() => { void api<typeof campaigns>("/campaigns").then(list => { setCampaigns(list); const saved = sessionStorage.getItem(`pastry-campaign:${window.location.pathname.split("/")[2]}`); if (saved && list.some(c => c.id === saved)) setCampaignId(saved); }).catch(() => {}); }, []);
   useEffect(() => {
     setPhone(user?.phone || "");
   }, [user?.phone]);
@@ -35,6 +41,11 @@ export function CartPage() {
     setUpdatedTotal(null);
   }, [fingerprint]);
   const total = cart.reduce((s, l) => s + l.unit * l.quantity, 0);
+  const campaign = campaigns.find(c => c.id === campaignId && total >= toCents(c.pedido_minimo));
+  const baseFee = modality === "entrega" ? toCents(menu?.store.taxa_entrega || "0") : 0;
+  const fee = campaign?.tipo === "frete_gratis" || (modality === "entrega" && menu?.store.frete_gratis_acima != null && total >= toCents(menu.store.frete_gratis_acima)) ? 0 : baseFee;
+  const discount = campaign?.tipo === "percentual" ? Math.min(total, Math.round(total * Number(campaign.valor) / 100)) : campaign?.tipo === "valor" ? Math.min(total, toCents(campaign.valor)) : 0;
+  const orderTotal = total + fee - discount;
   async function submit() {
     if (busy) return;
     setBusy(true);
@@ -54,8 +65,12 @@ export function CartPage() {
           ),
           phone,
           preference,
+          paymentMethod,
+          modality,
+          address: modality === "entrega" ? address : undefined,
+          campaignId: campaignId || undefined,
           notes,
-          expectedTotal: updatedTotal ?? total,
+          expectedTotal: updatedTotal ?? orderTotal,
           key: key.current,
         }),
       );
@@ -160,6 +175,9 @@ export function CartPage() {
                 <span>Total dos itens</span>
                 <strong>{money(total)}</strong>
               </div>
+              {modality === "entrega" && <p>Taxa de entrega: {money(fee)}</p>}
+              {discount > 0 && <p>Desconto: −{money(discount)}</p>}
+              <strong>Total: {money(orderTotal)}</strong>
               {updatedTotal !== null && (
                 <div className="mb-5 rounded-xl bg-gold/20 p-4">
                   <strong>Novo total: {money(updatedTotal)}</strong>
@@ -170,7 +188,7 @@ export function CartPage() {
                 </div>
               )}
               <p className="text-sm text-muted">
-                Retirada no balcão · Pagamento presencial
+                {modality === "entrega" ? "Entrega no endereço informado" : "Retirada no balcão"} · Pagamento confirmado pela equipe
               </p>
             </Panel>
             <Panel>
@@ -213,15 +231,21 @@ export function CartPage() {
                     />
                   </label>
                   <label className="block">
-                    Preferência de pagamento
+                    Modalidade
+                    <select value={modality} onChange={e => setModality(e.target.value as "retirada" | "entrega")}><option value="retirada">Retirada no balcão</option><option value="entrega">Entrega</option></select>
+                  </label>
+                  {modality === "entrega" && <label className="block">Endereço completo de entrega<textarea required maxLength={500} value={address} onChange={e => setAddress(e.target.value)} /></label>}
+                  {modality === "entrega" && total < toCents(menu?.store.pedido_minimo || "0") && <p className="text-brand">Pedido mínimo para entrega: {money(toCents(menu?.store.pedido_minimo || "0"))}</p>}
+                  {campaigns.length > 0 && <label className="block">Campanha<select value={campaignId} onChange={e => setCampaignId(e.target.value)}><option value="">Sem campanha</option>{campaigns.map(c => <option key={c.id} value={c.id} disabled={total < toCents(c.pedido_minimo) || (c.tipo === "frete_gratis" && modality !== "entrega")}>{c.titulo}</option>)}</select></label>}
+                  <label className="block">
+                    Método de pagamento
                     <select
                       className="mt-2"
-                      value={preference}
+                      value={paymentMethod}
                       disabled={busy}
-                      onChange={(e) => setPreference(e.target.value)}
+                      onChange={(e) => { const value = e.target.value; setPaymentMethod(value); setPreference(value === "dinheiro" ? "caixa" : "maquininha"); }}
                     >
-                      <option value="caixa">Pagar no caixa</option>
-                      <option value="maquininha">Pagar na maquininha</option>
+                      <option value="dinheiro">Dinheiro</option><option value="pix">PIX</option><option value="credito">Cartão de crédito</option><option value="debito">Cartão de débito</option>
                     </select>
                   </label>
                   <label className="block">
@@ -240,7 +264,7 @@ export function CartPage() {
                       ? "Enviando…"
                       : updatedTotal !== null
                         ? `Confirmar novo total · ${money(updatedTotal)}`
-                        : `Confirmar pedido · ${money(total)}`}
+                        : `Confirmar pedido · ${money(orderTotal)}`}
                   </Button>
                 </form>
               </Panel>

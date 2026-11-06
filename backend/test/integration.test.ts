@@ -172,13 +172,35 @@ test(
       const guestCreated = await call("/orders/guest", "", "POST", guestPayload);
       assert.equal(guestCreated.status, 201);
       const guestOrder = await guestCreated.json() as { id: string };
+      const directory = await call("/stores", "");
+      assert.equal(directory.status, 200);
+      assert.equal((await directory.json() as { stores: unknown[] }).stores.length, 2);
+      assert.equal((await call("/default-store", "").then(r => r.json()) as { slug: string }).slug, "estrela-teste");
+      const otherMenu = await call("/stores/outro-teste/menu", "");
+      assert.equal((await otherMenu.json() as { store: { nome: string } }).store.nome, "Outro Teste");
+      const otherPayload = { ...payload(), lines: [{ productId: "2", variantId: null, extras: [], quantity: 1, notes: "" }], expectedTotal: 2000 };
+      assert.equal((await call("/stores/outro-teste/orders/guest", "", "POST", otherPayload)).status, 201);
+      assert.equal((await call("/stores/outro-teste/orders/guest", "", "POST", { ...otherPayload, key: randomUUID(), lines: [{ ...otherPayload.lines[0], productId: "1" }] })).status, 409);
+      await root.query("UPDATE estabelecimentos SET taxa_entrega=4.99,pedido_minimo=20 WHERE id=1");
+      await root.query("INSERT INTO campanhas (estabelecimento_id,titulo,tipo,valor,inicio,fim) VALUES (1,'Desconto teste','percentual',10,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))");
+      const [campaigns] = await root.query("SELECT id FROM campanhas WHERE estabelecimento_id=1");
+      const campaignId = String((campaigns as { id: number }[])[0].id);
+      const delivery = await call("/stores/estrela-teste/orders/guest", "", "POST", { ...payload(), key: randomUUID(), modality: "entrega", address: "Rua Teste, 10", campaignId, expectedTotal: 3109 });
+      assert.equal(delivery.status, 201, JSON.stringify(await delivery.clone().json()));
+      const deliveredOrder = await delivery.json() as { id: string; modalidade: string; valor_total: string };
+      assert.equal(deliveredOrder.valor_total, "31.09");
+      assert.equal((await call("/stores/outro-teste/orders/guest", "", "POST", { ...otherPayload, key: randomUUID(), campaignId })).status, 409);
+      assert.equal((await call("/stores/estrela-teste/orders/guest", "", "POST", { ...payload(), key: randomUUID(), modality: "entrega", address: "", expectedTotal: 10399 })).status, 400);
+      const campaignCreated = await call("/stores/estrela-teste/admin/campaigns", tokens.staff, "POST", { title: "Entrega grátis", description: null, image: null, type: "frete_gratis", value: 0, minimum: 20, start: new Date(Date.now() - 3600000).toISOString(), end: new Date(Date.now() + 86400000).toISOString(), active: true });
+      assert.equal(campaignCreated.status, 201);
+      assert.equal((await call("/stores/outro-teste/admin/campaigns", tokens.staff)).status, 403);
       const guestRepeat = await call("/orders/guest", "", "POST", guestPayload);
       assert.equal((await guestRepeat.json() as { id: string }).id, guestOrder.id);
       assert.equal((await call("/orders/guest", "", "POST", { ...payload(), phone: "123" })).status, 400);
       assert.equal((await call("/orders/guest", "", "POST", { ...payload(), expectedTotal: 1 })).status, 409);
       const guestList = await call("/orders/guest?phone=11999999999", "");
       assert.equal(guestList.status, 200);
-      assert.deepEqual((await guestList.json() as { id: string }[]).map((order) => order.id), [guestOrder.id]);
+      assert.deepEqual((await guestList.json() as { id: string }[]).map((order) => order.id), [deliveredOrder.id, guestOrder.id]);
       assert.equal((await call(`/orders/guest/${oid}?phone=11999999999`, "")).status, 404);
       assert.equal((await call(`/orders/guest/${guestOrder.id}?phone=11888888888`, "")).status, 404);
       assert.equal((await call("/orders/guest?phone=123", "")).status, 400);
@@ -187,6 +209,7 @@ test(
       assert.equal((await guestDetail.json() as { situacao: string }).situacao, "em_preparo");
       assert.equal((await call(`/orders/${oid}`, tokens.other)).status, 404);
       assert.equal((await call("/admin/orders", tokens.client)).status, 403);
+      assert.equal((await call("/stores/outro-teste/admin/orders", tokens.staff)).status, 403);
       assert.equal((await call("/orders", "")).status, 401);
       assert.equal((await call("/admin/orders", tokens.staff)).status, 200);
       assert.equal(
@@ -245,6 +268,32 @@ test(
         ).status,
         200,
       );
+      process.env.PLATFORM_ADMIN_EMAIL = "um@example.test";
+      await root.query("INSERT INTO contas (google_sub,nome,email) VALUES ('test-google-1','Um','um@example.test')");
+      const globalToken = "global-test-session";
+      await db.run(db.pool, "INSERT INTO sessoes_globais (token_hash,conta_id,expira_em) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))", [createHash("sha256").update(globalToken).digest("hex")]);
+      async function globalCall(path: string, method = "GET", body?: unknown) {
+        return fetch(`http://127.0.0.1:${address.port}/api${path}`, { method, headers: { cookie: `global_session=${globalToken}`, origin: "http://localhost:5173", "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      }
+      assert.equal((await globalCall("/global/favorites/estrela-teste", "POST")).status, 200);
+      assert.equal((await globalCall("/global/favorites").then(r => r.json()) as { slug: string }[])[0].slug, "estrela-teste");
+      const review = await globalCall("/stores/estrela-teste/reviews", "POST", { orderId: oid, rating: 5, comment: "Ótimo" });
+      assert.equal(review.status, 201, JSON.stringify(await review.clone().json()));
+      assert.equal((await globalCall("/stores/estrela-teste/reviews", "POST", { orderId: oid, rating: 5, comment: "Duplicada" })).status, 409);
+      assert.equal((await globalCall("/stores/outro-teste/reviews", "POST", { orderId: oid, rating: 5 })).status, 403);
+      const createdStore = await globalCall("/global/platform/stores", "POST", { name: "Nova Loja", slug: "nova-loja", ownerEmail: "dono@example.test" });
+      assert.equal(createdStore.status, 201);
+      assert.equal((await call("/global/platform/stores", "")).status, 403);
+      assert.equal((await globalCall("/stores/nova-loja/menu")).status, 200);
+      const [owner] = await root.query("SELECT email FROM usuarios WHERE estabelecimento_id=(SELECT id FROM estabelecimentos WHERE identificador_url='nova-loja')");
+      assert.equal((owner as { email: string }[])[0].email, "dono@example.test");
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "em_preparo" })).status, 200);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "pronto" })).status, 200);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "finalizado" })).status, 409);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "em_entrega" })).status, 200);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "entregue" })).status, 200);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/payment`, tokens.staff, "POST", { method: "pix" })).status, 200);
+      assert.equal((await call(`/stores/estrela-teste/admin/orders/${deliveredOrder.id}/status`, tokens.staff, "PATCH", { status: "finalizado" })).status, 200);
       const second = parallel[0].id;
       await call(`/admin/orders/${second}/payment`, tokens.staff, "POST", {
         method: "pix",

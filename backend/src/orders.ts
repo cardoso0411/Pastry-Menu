@@ -54,7 +54,7 @@ export async function createOrder(clientId: string | null, input: unknown) {
   return transaction(async (db) => {
     const [store] = await rows(
       db,
-      "SELECT id FROM estabelecimentos WHERE id=? AND ativo=1 FOR UPDATE",
+      "SELECT id,taxa_entrega,pedido_minimo,frete_gratis_acima FROM estabelecimentos WHERE id=? AND ativo=1 FOR UPDATE",
       [sid],
     );
     if (!store) throw new AppError(409, "Estabelecimento indisponível.");
@@ -79,7 +79,22 @@ export async function createOrder(clientId: string | null, input: unknown) {
         l,
       ),
     );
-    const total = priced.reduce((sum, p) => sum + p.total, 0);
+    const itemTotal = priced.reduce((sum, p) => sum + p.total, 0);
+    if (data.modality === "entrega" && !data.address?.trim()) throw new AppError(400, "Informe o endereço de entrega.");
+    if (data.modality === "entrega" && itemTotal < cents(store.pedido_minimo)) throw new AppError(409, "Pedido abaixo do mínimo para entrega.");
+    let fee = data.modality === "entrega" ? cents(store.taxa_entrega) : 0;
+    if (data.modality === "entrega" && store.frete_gratis_acima !== null && itemTotal >= cents(store.frete_gratis_acima)) fee = 0;
+    let discount = 0;
+    if (data.campaignId) {
+      const [campaign] = await rows(db, "SELECT * FROM campanhas WHERE id=? AND estabelecimento_id=? AND ativo=1 AND inicio<=UTC_TIMESTAMP() AND fim>UTC_TIMESTAMP()", [data.campaignId, sid]);
+      if (!campaign || itemTotal < cents(campaign.pedido_minimo)) throw new AppError(409, "Campanha indisponível para este pedido.");
+      if (campaign.tipo === "frete_gratis") {
+        if (data.modality !== "entrega") throw new AppError(409, "A campanha exige entrega.");
+        fee = 0;
+      } else if (campaign.tipo === "percentual") discount = Math.min(itemTotal, Math.round(itemTotal * Number(campaign.valor) / 100));
+      else discount = Math.min(itemTotal, cents(campaign.valor));
+    }
+    const total = itemTotal + fee - discount;
     if (total > 9999999999)
       throw new AppError(400, "Valor do pedido acima do limite.");
     if (total !== data.expectedTotal)
@@ -95,15 +110,21 @@ export async function createOrder(clientId: string | null, input: unknown) {
     );
     const result = await run(
       db,
-      "INSERT INTO pedidos (estabelecimento_id,numero_pedido,cliente_id,celular_cliente,preferencia_pagamento,observacoes,subtotal,valor_total,chave_idempotencia,requisicao_hash) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO pedidos (estabelecimento_id,numero_pedido,cliente_id,celular_cliente,preferencia_pagamento,metodo_solicitado,modalidade,endereco_entrega,taxa_entrega,campanha_id,observacoes,subtotal,valor_desconto,valor_total,chave_idempotencia,requisicao_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
         sid,
         seq.n,
         clientId,
         data.phone,
         data.preference,
+        data.paymentMethod || null,
+        data.modality,
+        data.modality === "entrega" ? data.address : null,
+        decimal(fee),
+        data.campaignId || null,
         data.notes,
-        decimal(total),
+        decimal(itemTotal + fee),
+        decimal(discount),
         decimal(total),
         data.key,
         requestHash,
@@ -172,6 +193,10 @@ const guestView = (order: any) => ({
   valor_total: order.valor_total,
   celular_cliente: order.celular_cliente,
   preferencia_pagamento: order.preferencia_pagamento,
+  metodo_solicitado: order.metodo_solicitado,
+  modalidade: order.modalidade,
+  endereco_entrega: order.endereco_entrega,
+  taxa_entrega: order.taxa_entrega,
   observacoes: order.observacoes,
   ...(order.items && {
     items: order.items.map((item: any) => ({
@@ -260,6 +285,8 @@ adminOrders.patch("/:id/status", async (req, res) => {
         "em_preparo",
         "pronto",
         "cliente_avisado",
+        "em_entrega",
+        "entregue",
         "finalizado",
         "cancelado",
       ]),
@@ -272,6 +299,8 @@ adminOrders.patch("/:id/status", async (req, res) => {
       [req.params.id, storeId()],
     );
     if (!order) throw new AppError(404, "Pedido não encontrado.");
+    if (order.modalidade === "entrega" && status === "finalizado" && order.situacao !== "entregue") throw new AppError(409, "Confirme a entrega antes de finalizar.");
+    if (order.modalidade !== "entrega" && ["em_entrega", "entregue"].includes(status)) throw new AppError(409, "Este pedido é para retirada.");
     const payments = await rows(
       db,
       "SELECT valor FROM pagamentos WHERE pedido_id=? AND estabelecimento_id=? AND situacao='pago'",

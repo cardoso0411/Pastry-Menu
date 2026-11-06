@@ -13,12 +13,12 @@ import {
   buttonClass,
 } from "../components/ui";
 export function Login() {
-  const { refreshUser } = useStore(),
+  const { refreshUser, menu } = useStore(),
     [clientId, setClientId] = useState<string | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    api<{ googleClientId: string | null }>("/auth/config")
+    api<{ googleClientId: string | null }>("/global/auth/config")
       .then((d) => {
         setClientId(d.googleClientId);
         if (!d.googleClientId)
@@ -30,7 +30,7 @@ export function Login() {
   }, []);
   return (
     <Panel>
-      <h2 className="text-2xl">Sua conta na Estrela</h2>
+      <h2 className="text-2xl">Sua conta na {menu?.store.nome || "Pastelaria Estrela"}</h2>
       <p className="my-4 text-sm leading-relaxed text-muted">
         Entre com Google para finalizar seu pedido e acompanhar sua retirada.
         Usamos seu nome e e-mail para identificar sua conta.
@@ -49,7 +49,7 @@ export function Login() {
                 setError("");
                 try {
                   await api(
-                    "/auth/google",
+                    "/global/auth/google",
                     send("POST", { credential: r.credential }),
                   );
                   await refreshUser();
@@ -75,7 +75,7 @@ export function Login() {
   );
 }
 export function AccountPage() {
-  const { user, authLoading, authError, refreshUser } = useStore(),
+  const { user, authLoading, authError, refreshUser, menu } = useStore(),
     [name, setName] = useState(""),
     [phone, setPhone] = useState(""),
     [message, setMessage] = useState(""),
@@ -89,7 +89,7 @@ export function AccountPage() {
   }, [user]);
   return (
     <main className="mx-auto max-w-2xl px-5 py-12">
-      <Title eyebrow="Bem-vindo à Estrela">Minha conta</Title>
+      <Title eyebrow={`Bem-vindo à ${menu?.store.nome || "loja"}`}>Minha conta</Title>
       {authError && (
         <ErrorBox message={authError} retry={() => void refreshUser()} />
       )}{" "}
@@ -107,7 +107,7 @@ export function AccountPage() {
                 setError("");
                 setMessage("");
                 try {
-                  await api("/auth/profile", send("PATCH", { name, phone }));
+                  await api("/global/auth/profile", send("PATCH", { name, phone }));
                   await refreshUser();
                   setMessage("Perfil atualizado.");
                 } catch (e) {
@@ -148,6 +148,19 @@ export function AccountPage() {
                 {message}
               </p>
               <Button disabled={busy}>Salvar perfil</Button>
+              <button type="button" disabled={busy} onClick={async () => {
+                if (!window.confirm("Tem certeza que deseja excluir sua conta?")) {
+                  return;
+                }
+                try {
+                  await api("/global/auth/delete", send("POST", {}));
+                  await refreshUser();
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}>
+                Excluir conta
+              </button>
             </form>
           </Panel>
           <div className="mt-6 flex flex-wrap gap-4">
@@ -163,7 +176,7 @@ export function AccountPage() {
               className="px-4 text-sm font-bold text-brand"
               onClick={async () => {
                 try {
-                  await api("/auth/logout", send("POST", {}));
+                  await api("/global/auth/logout", send("POST", {}));
                   await refreshUser();
                 } catch (e) {
                   setError((e as Error).message);

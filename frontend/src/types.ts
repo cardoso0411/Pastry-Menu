@@ -32,7 +32,7 @@ export type Product = {
   groups: Group[];
 };
 export type Menu = {
-  store: { nome: string; telefone: string | null };
+  store: { nome: string; slug: string; telefone: string | null; descricao: string | null; taxa_entrega: string; pedido_minimo: string; frete_gratis_acima: string | null };
   products: Product[];
   categories: { id: string; nome: string }[];
 };
@@ -65,6 +65,10 @@ export type Order = {
   valor_total: string;
   celular_cliente: string;
   preferencia_pagamento: string;
+  metodo_solicitado?: string | null;
+  modalidade?: "retirada" | "entrega";
+  endereco_entrega?: string | null;
+  taxa_entrega?: string;
   observacoes: string;
   items?: {
     id: string;

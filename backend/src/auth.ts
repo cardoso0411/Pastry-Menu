@@ -11,6 +11,8 @@ import { pool, rows, run, storeId, transaction } from "./db.js";
 import { AppError } from "./domain.js";
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export type Identity = {
+  accountId?: string;
+  platformAdmin?: boolean;
   clientId: string;
   staffId: string | null;
   role: string | null;
@@ -31,6 +33,21 @@ export async function identify(
   next: NextFunction,
 ) {
   try {
+    if (req.cookies.global_session) {
+      const [account] = await rows(pool, `SELECT a.id accountId,a.google_sub,a.nome name,a.email,a.celular phone FROM sessoes_globais s JOIN contas a ON a.id=s.conta_id WHERE s.token_hash=? AND s.expira_em>UTC_TIMESTAMP()`, [hash(req.cookies.global_session)]);
+      if (account) {
+        const sid = storeId();
+        await run(pool, "INSERT INTO clientes (estabelecimento_id,google_sub,nome,email,celular) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email)", [sid, account.google_sub, account.name, account.email, account.phone]);
+        if (sid === process.env.ESTABELECIMENTO_ID && account.email === process.env.OWNER_EMAIL?.trim().toLowerCase()) {
+          const [owner] = await rows(pool, "SELECT id FROM usuarios WHERE estabelecimento_id=? AND funcao='proprietario' LIMIT 1", [sid]);
+          if (!owner) await run(pool, "INSERT IGNORE INTO usuarios (estabelecimento_id,nome,email,google_sub,funcao) VALUES (?,?,?,?,'proprietario')", [sid, account.name, account.email, account.google_sub]);
+        }
+        const [client] = await rows(pool, "SELECT id FROM clientes WHERE estabelecimento_id=? AND google_sub=?", [sid, account.google_sub]);
+        const [staff] = await rows(pool, "SELECT id staffId,funcao role FROM usuarios WHERE estabelecimento_id=? AND ativo=1 AND (google_sub=? OR email=?) LIMIT 1", [sid, account.google_sub, account.email]);
+        req.identity = { accountId: String(account.accountId), platformAdmin: account.email === process.env.PLATFORM_ADMIN_EMAIL?.trim().toLowerCase(), clientId: String(client.id), staffId: staff?.staffId || null, role: staff?.role || null, name: account.name, email: account.email, phone: account.phone };
+        return next();
+      }
+    }
     if (req.cookies.session) {
       const [s] = await rows(
         pool,
@@ -182,11 +199,13 @@ auth.post("/google", async (req, res) => {
     .json({ ok: true });
 });
 auth.post("/logout", async (req, res) => {
+  if (req.cookies.global_session)
+    await run(pool, "DELETE FROM sessoes_globais WHERE token_hash=?", [hash(req.cookies.global_session)]);
   if (req.cookies.session)
     await run(pool, "DELETE FROM sessoes WHERE token_hash=?", [
       hash(req.cookies.session),
     ]);
-  res.clearCookie("session", { path: "/" }).json({ ok: true });
+  res.clearCookie("session", { path: "/" }).clearCookie("global_session", { path: "/" }).json({ ok: true });
 });
 auth.patch("/profile", requireClient, async (req, res) => {
   const data = z

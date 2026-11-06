@@ -20,6 +20,10 @@ export const orderSchema = z.object({
   lines: z.array(lineSchema).min(1).max(50),
   phone: z.string().regex(/^\d{11}$/, "Informe celular com DDD (11 dígitos)."),
   preference: z.enum(["caixa", "maquininha"]),
+  paymentMethod: z.enum(["dinheiro", "pix", "credito", "debito"]).optional(),
+  modality: z.enum(["retirada", "entrega"]).default("retirada"),
+  address: z.string().trim().max(500).optional(),
+  campaignId: id.optional(),
   notes: z.string().max(1000).default(""),
   expectedTotal: z.number().int().nonnegative(),
   key: z.string().uuid(),
@@ -72,8 +76,10 @@ export function priceLine(product: any, line: LineInput) {
 const transitions: Record<string, string[]> = {
   recebido: ["em_preparo", "cancelado"],
   em_preparo: ["pronto", "cancelado"],
-  pronto: ["cliente_avisado", "finalizado", "cancelado"],
+  pronto: ["cliente_avisado", "em_entrega", "finalizado", "cancelado"],
   cliente_avisado: ["finalizado", "cancelado"],
+  em_entrega: ["entregue", "cancelado"],
+  entregue: ["finalizado", "cancelado"],
   finalizado: [],
   cancelado: [],
 };

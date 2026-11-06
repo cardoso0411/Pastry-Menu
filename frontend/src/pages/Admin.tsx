@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Link, NavLink, Outlet, Navigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -41,6 +41,7 @@ export function AdminLayout() {
       ["adicionais", "Adicionais", Plus],
       ["clientes", "Clientes", Users],
       ["configuracoes", "Configurações", Settings],
+      ["campanhas", "Campanhas", Tags],
     );
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[235px_1fr]">
@@ -693,10 +694,24 @@ export function SettingsPage() {
   const { data, error, refresh } = useResource<{
       nome: string;
       telefone: string | null;
+      descricao: string | null;
+      url_imagem: string | null;
+      tempo_min: number | null;
+      tempo_max: number | null;
+      taxa_entrega: string;
+      pedido_minimo: string;
+      frete_gratis_acima: string | null;
     }>("/admin/store"),
     { refreshMenu } = useStore(),
     [nome, setNome] = useState(""),
     [telefone, setTelefone] = useState(""),
+    [descricao, setDescricao] = useState(""),
+    [imagem, setImagem] = useState(""),
+    [tempoMin, setTempoMin] = useState(""),
+    [tempoMax, setTempoMax] = useState(""),
+    [taxa, setTaxa] = useState("0"),
+    [minimo, setMinimo] = useState("0"),
+    [gratis, setGratis] = useState(""),
     [message, setMessage] = useState(""),
     [failure, setFailure] = useState(""),
     [busy, setBusy] = useState(false);
@@ -704,11 +719,12 @@ export function SettingsPage() {
     if (data) {
       setNome(data.nome);
       setTelefone(data.telefone || "");
+      setDescricao(data.descricao || ""); setImagem(data.url_imagem || ""); setTempoMin(String(data.tempo_min ?? "")); setTempoMax(String(data.tempo_max ?? "")); setTaxa(data.taxa_entrega || "0"); setMinimo(data.pedido_minimo || "0"); setGratis(data.frete_gratis_acima || "");
     }
   }, [data]);
   return (
     <ManagerOnly>
-      <Title eyebrow="Pastelaria Estrela">Configurações</Title>
+      <Title eyebrow="Sua loja">Configurações</Title>
       {error && <ErrorBox message={error} retry={refresh} />}
       <Panel className="max-w-xl">
         <form
@@ -721,7 +737,7 @@ export function SettingsPage() {
             try {
               await api(
                 "/admin/store",
-                send("PATCH", { nome, telefone: telefone || null }),
+                send("PATCH", { nome, telefone: telefone || null, descricao, url_imagem: imagem || null, tempo_min: tempoMin ? Number(tempoMin) : null, tempo_max: tempoMax ? Number(tempoMax) : null, taxa_entrega: Number(taxa), pedido_minimo: Number(minimo), frete_gratis_acima: gratis ? Number(gratis) : null }),
               );
               await refreshMenu();
               setMessage("Informações atualizadas.");
@@ -742,6 +758,12 @@ export function SettingsPage() {
               onChange={(e) => setNome(e.target.value)}
             />
           </label>
+          <label className="block">Descrição<textarea maxLength={1000} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
+          <label className="block">URL da foto da loja<input value={imagem} onChange={e => setImagem(e.target.value)} /></label>
+          <label className="block">Enviar foto<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; const form = new FormData(); form.append("image", file); try { const result = await api<{ url: string }>("/admin/upload", { method: "POST", body: form }); setImagem(result.url); } catch (e) { setFailure((e as Error).message); } }} /></label>
+          <div className="grid grid-cols-2 gap-3"><label>Tempo mínimo (min)<input type="number" min="0" value={tempoMin} onChange={e => setTempoMin(e.target.value)}/></label><label>Tempo máximo (min)<input type="number" min="0" value={tempoMax} onChange={e => setTempoMax(e.target.value)}/></label></div>
+          <div className="grid grid-cols-2 gap-3"><label>Taxa de entrega (R$)<input type="number" min="0" step="0.01" value={taxa} onChange={e => setTaxa(e.target.value)}/></label><label>Pedido mínimo para entrega (R$)<input type="number" min="0" step="0.01" value={minimo} onChange={e => setMinimo(e.target.value)}/></label></div>
+          <label>Entrega grátis a partir de (R$)<input type="number" min="0" step="0.01" value={gratis} onChange={e => setGratis(e.target.value)}/></label>
           <label className="block">
             Telefone
             <input
@@ -760,4 +782,13 @@ export function SettingsPage() {
       </Panel>
     </ManagerOnly>
   );
+}
+type CampaignForm = { title: string; description: string; image: string; type: "percentual" | "valor" | "frete_gratis"; value: string; minimum: string; start: string; end: string; active: boolean };
+const blankCampaign: CampaignForm = { title: "", description: "", image: "", type: "percentual", value: "0", minimum: "0", start: "", end: "", active: true };
+export function CampaignAdmin() {
+  const { data, error, refresh } = useResource<(CampaignForm & { id: string; titulo: string; descricao: string | null; url_imagem: string | null; tipo: CampaignForm["type"]; valor: string; pedido_minimo: string; inicio: string; fim: string; ativo: number })[]>("/admin/campaigns");
+  const [form, setForm] = useState<CampaignForm>(blankCampaign), [editing, setEditing] = useState<string | null>(null), [failure, setFailure] = useState("");
+  const field = <K extends keyof CampaignForm>(key: K, value: CampaignForm[K]) => setForm(v => ({ ...v, [key]: value }));
+  async function save(e: FormEvent) { e.preventDefault(); setFailure(""); try { await api(`/admin/campaigns${editing ? `/${editing}` : ""}`, send(editing ? "PUT" : "POST", { title: form.title, description: form.description || null, image: form.image || null, type: form.type, value: Number(form.value), minimum: Number(form.minimum), start: new Date(form.start).toISOString(), end: new Date(form.end).toISOString(), active: form.active })); setForm(blankCampaign); setEditing(null); refresh(); } catch (e) { setFailure((e as Error).message); } }
+  return <ManagerOnly><Title eyebrow="Vitrine">Campanhas</Title><Panel><h2 className="text-2xl">{editing ? "Editar campanha" : "Nova campanha"}</h2><form onSubmit={e => void save(e)} className="space-y-3"><label>Título<input required maxLength={160} value={form.title} onChange={e => field("title", e.target.value)}/></label><label>Descrição<textarea maxLength={500} value={form.description} onChange={e => field("description", e.target.value)}/></label><label>URL da imagem<input value={form.image} onChange={e => field("image", e.target.value)}/></label><label>Tipo<select value={form.type} onChange={e => field("type", e.target.value as CampaignForm["type"])}><option value="percentual">Desconto percentual</option><option value="valor">Desconto em reais</option><option value="frete_gratis">Entrega grátis</option></select></label><label>Valor<input type="number" min="0" max={form.type === "percentual" ? 100 : undefined} step="0.01" value={form.value} onChange={e => field("value", e.target.value)}/></label><label>Pedido mínimo (R$)<input type="number" min="0" step="0.01" value={form.minimum} onChange={e => field("minimum", e.target.value)}/></label><div className="grid grid-cols-2 gap-3"><label>Início<input type="datetime-local" required value={form.start} onChange={e => field("start", e.target.value)}/></label><label>Fim<input type="datetime-local" required value={form.end} onChange={e => field("end", e.target.value)}/></label></div><label><input type="checkbox" checked={form.active} onChange={e => field("active", e.target.checked)}/> Ativa</label>{failure && <ErrorBox message={failure}/>}<Button>{editing ? "Salvar campanha" : "Criar campanha"}</Button></form></Panel>{error && <ErrorBox message={error} retry={refresh}/>}<div className="mt-6 grid gap-3">{data?.map(c => <Panel key={c.id}><h3>{c.titulo}</h3><p>{c.descricao}</p><p>{c.tipo} · {c.valor} · {c.ativo ? "Ativa" : "Inativa"}</p><button className="text-brand" onClick={() => { setEditing(c.id); setForm({ title: c.titulo, description: c.descricao || "", image: c.url_imagem || "", type: c.tipo, value: c.valor, minimum: c.pedido_minimo, start: new Date(c.inicio).toISOString().slice(0,16), end: new Date(c.fim).toISOString().slice(0,16), active: !!c.ativo }); }}>Editar</button></Panel>)}</div></ManagerOnly>;
 }

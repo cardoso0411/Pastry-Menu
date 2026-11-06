@@ -10,11 +10,15 @@ import {
   useLocation,
   useSearchParams,
   useNavigate,
+  useParams,
+  Navigate,
 } from "react-router-dom";
 import { ShoppingBag, UserRound } from "lucide-react";
 import { Provider, useStore } from "./state";
 import { Logo, Empty, buttonClass } from "./components/ui";
 import { MenuPage, ProductPage } from "./pages/Menu";
+import { HomePage } from "./pages/Home";
+import { PlatformPage } from "./pages/Platform";
 import { CartPage } from "./pages/Cart";
 import { AccountPage } from "./pages/Account";
 import { OrderList, OrderDetail } from "./pages/Orders";
@@ -24,9 +28,12 @@ import {
   CatalogAdmin,
   Customers,
   SettingsPage,
+  CampaignAdmin,
 } from "./pages/Admin";
+import "bootstrap/dist/css/bootstrap.min.css";
 import "./index.css";
 import { formatPhone, phoneDigits } from "./phone";
+import { api } from "./api";
 function ScrollTop() {
   const { pathname } = useLocation();
   React.useEffect(() => {
@@ -36,6 +43,7 @@ function ScrollTop() {
 }
 function StoreLayout() {
   const { cart, menu } = useStore();
+  const { slug } = useParams();
   return (
     <>
       <a
@@ -46,14 +54,14 @@ function StoreLayout() {
       </a>
       <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <Link to="/" aria-label="Pastelaria Estrela, início">
+          <Link to="/" aria-label="Pastry Menu, início">
             <Logo />
           </Link>
           <nav className="order-3 flex w-full justify-center gap-6 text-sm font-semibold sm:order-0 sm:w-auto">
             {[
               ["/", "Início"],
-              ["/cardapio", "Cardápio"],
-              ["/pedidos", "Meus pedidos"],
+              [`/lojas/${slug}/cardapio`, "Cardápio"],
+              [`/lojas/${slug}/pedidos`, "Meus pedidos"],
             ].map(([to, label]) => (
               <NavLink
                 end
@@ -70,13 +78,13 @@ function StoreLayout() {
           <div className="flex items-center gap-3">
             <Link
               aria-label="Minha conta"
-              to="/conta"
+              to={`/lojas/${slug}/conta`}
               className="rounded-full border border-line p-3"
             >
               <UserRound size={18} />
             </Link>
             <Link
-              to="/carrinho"
+              to={`/lojas/${slug}/carrinho`}
               className="flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-white"
             >
               <ShoppingBag size={18} />
@@ -103,13 +111,25 @@ function StoreLayout() {
               <span className="mt-2 block">Contato: {menu.store.telefone}</span>
             )}
           </p>
-          <Link to="/admin" className="text-xs font-bold text-brand">
+          <Link to={`/lojas/${slug}/admin`} className="text-xs font-bold text-brand">
             Área da equipe →
           </Link>
         </div>
       </footer>
     </>
   );
+}
+function StoreProvider() {
+  const { slug } = useParams();
+  React.useEffect(() => { if (slug) localStorage.setItem("pastry-last-store", slug); }, [slug]);
+  return <Provider key={slug}><Outlet /></Provider>;
+}
+function LegacyRedirect() {
+  const location = useLocation();
+  const [slug, setSlug] = React.useState(localStorage.getItem("pastry-last-store"));
+  React.useEffect(() => { if (!slug) void api<{ slug: string | null }>("/default-store").then(d => setSlug(d.slug || "")).catch(() => setSlug("")); }, [slug]);
+  if (slug === null) return <p>Carregando loja…</p>;
+  return <Navigate to={slug ? `/lojas/${slug}${location.pathname}${location.search}` : "/"} replace />;
 }
 function OrderWrapper({ detail = false }: { detail?: boolean }) {
   const { user, authLoading } = useStore();
@@ -147,10 +167,12 @@ function OrderWrapper({ detail = false }: { detail?: boolean }) {
 }
 function App() {
   return (
-    <Provider>
       <BrowserRouter>
         <ScrollTop />
         <Routes>
+          <Route index element={<HomePage />} />
+          <Route path="plataforma" element={<PlatformPage />} />
+          <Route path="lojas/:slug" element={<StoreProvider />}>
           <Route element={<StoreLayout />}>
             <Route index element={<MenuPage home />} />
             <Route path="cardapio" element={<MenuPage />} />
@@ -190,10 +212,17 @@ function App() {
             ))}
             <Route path="clientes" element={<Customers />} />
             <Route path="configuracoes" element={<SettingsPage />} />
+            <Route path="campanhas" element={<CampaignAdmin />} />
           </Route>
+          </Route>
+          <Route path="cardapio" element={<LegacyRedirect />} />
+          <Route path="produto/:id" element={<LegacyRedirect />} />
+          <Route path="carrinho" element={<LegacyRedirect />} />
+          <Route path="conta" element={<LegacyRedirect />} />
+          <Route path="pedidos/*" element={<LegacyRedirect />} />
+          <Route path="admin/*" element={<LegacyRedirect />} />
         </Routes>
       </BrowserRouter>
-    </Provider>
   );
 }
 ReactDOM.createRoot(document.getElementById("root")!).render(
