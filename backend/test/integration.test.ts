@@ -177,7 +177,9 @@ test(
       assert.equal((await directory.json() as { stores: unknown[] }).stores.length, 2);
       assert.equal((await call("/default-store", "").then(r => r.json()) as { slug: string }).slug, "estrela-teste");
       const otherMenu = await call("/stores/outro-teste/menu", "");
-      assert.equal((await otherMenu.json() as { store: { nome: string } }).store.nome, "Outro Teste");
+      const otherCatalog = await otherMenu.json() as { store: { nome: string }; popularProductIds: string[] };
+      assert.equal(otherCatalog.store.nome, "Outro Teste");
+      assert.deepEqual(otherCatalog.popularProductIds, []);
       const otherPayload = { ...payload(), lines: [{ productId: "2", variantId: null, extras: [], quantity: 1, notes: "" }], expectedTotal: 2000 };
       assert.equal((await call("/stores/outro-teste/orders/guest", "", "POST", otherPayload)).status, 201);
       assert.equal((await call("/stores/outro-teste/orders/guest", "", "POST", { ...otherPayload, key: randomUUID(), lines: [{ ...otherPayload.lines[0], productId: "1" }] })).status, 409);
@@ -268,6 +270,10 @@ test(
         ).status,
         200,
       );
+      const rankedMenu = await call("/stores/estrela-teste/menu", "").then(r => r.json()) as { popularProductIds: string[] };
+      assert.deepEqual(rankedMenu.popularProductIds, ["1"]);
+      const isolatedMenu = await call("/stores/outro-teste/menu", "").then(r => r.json()) as { popularProductIds: string[] };
+      assert.deepEqual(isolatedMenu.popularProductIds, []);
       process.env.PLATFORM_ADMIN_EMAIL = "um@example.test";
       await root.query("INSERT INTO contas (google_sub,nome,email) VALUES ('test-google-1','Um','um@example.test')");
       const globalToken = "global-test-session";

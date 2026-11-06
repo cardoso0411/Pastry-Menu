@@ -17,6 +17,7 @@ import { ShoppingBag, UserRound } from "lucide-react";
 import { Provider, useStore } from "./state";
 import { Logo, Empty, buttonClass } from "./components/ui";
 import { MenuPage, ProductPage } from "./pages/Menu";
+import { StorefrontPage } from "./pages/Storefront";
 import { HomePage } from "./pages/Home";
 import { PlatformPage } from "./pages/Platform";
 import { CartPage } from "./pages/Cart";
@@ -173,8 +174,8 @@ function App() {
           <Route index element={<HomePage />} />
           <Route path="plataforma" element={<PlatformPage />} />
           <Route path="lojas/:slug" element={<StoreProvider />}>
+          <Route index element={<StorefrontPage />} />
           <Route element={<StoreLayout />}>
-            <Route index element={<MenuPage home />} />
             <Route path="cardapio" element={<MenuPage />} />
             <Route path="produto/:id" element={<ProductPage />} />
             <Route path="carrinho" element={<CartPage />} />

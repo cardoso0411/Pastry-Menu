@@ -56,9 +56,14 @@ storeRouter.get("/menu", async (_req, res) => {
   );
   if (!store?.ativo)
     throw new AppError(503, "Estabelecimento não configurado ou indisponível.");
+  const [popular, rating] = await Promise.all([
+    rows(pool, "SELECT i.produto_id id FROM itens_pedido i JOIN pedidos p ON p.id=i.pedido_id AND p.estabelecimento_id=i.estabelecimento_id WHERE i.estabelecimento_id=? AND p.situacao='finalizado' AND i.produto_id IS NOT NULL GROUP BY i.produto_id ORDER BY SUM(i.quantidade) DESC,i.produto_id LIMIT 4", [storeId()]),
+    rows(pool, "SELECT COUNT(*) avaliacoes,ROUND(AVG(nota),1) nota FROM avaliacoes WHERE estabelecimento_id=?", [storeId()]),
+  ]);
   res.json({
-    store,
+    store: { ...store, avaliacoes: Number(rating[0]?.avaliacoes || 0), nota: rating[0]?.nota || null },
     products: await catalog(pool),
+    popularProductIds: popular.map(p => String(p.id)),
     categories: await rows(
       pool,
       "SELECT * FROM categorias WHERE estabelecimento_id=? AND ativo=1 ORDER BY ordem_exibicao,id",

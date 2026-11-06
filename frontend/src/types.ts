@@ -32,9 +32,10 @@ export type Product = {
   groups: Group[];
 };
 export type Menu = {
-  store: { nome: string; slug: string; telefone: string | null; descricao: string | null; taxa_entrega: string; pedido_minimo: string; frete_gratis_acima: string | null };
+  store: { nome: string; slug: string; telefone: string | null; descricao: string | null; url_imagem: string | null; tempo_min: number | null; tempo_max: number | null; taxa_entrega: string; pedido_minimo: string; frete_gratis_acima: string | null; avaliacoes: number; nota: string | null };
   products: Product[];
   categories: { id: string; nome: string }[];
+  popularProductIds: string[];
 };
 export type User = {
   clientId: string;
