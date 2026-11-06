@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Heart, ShoppingBag, SlidersHorizontal, Star, Utensils, Award, Sandwich, CakeSlice, Coffee } from "lucide-react";
 import { api, money, toCents } from "../api";
+import { BrandLogo } from "../components/ui";
 
 type Campaign = { id: string; estabelecimento_id: string; titulo: string; descricao: string | null; url_imagem: string | null; tipo: string; valor: string };
 type Store = { id: string; nome: string; slug: string; descricao: string | null; url_imagem: string | null; tempo_min: number | null; tempo_max: number | null; taxa_entrega: string; pedido_minimo: string; recomendada: number; nota: string | null; avaliacoes: number; recomendacao: number | null; categories: string[]; campaigns: Campaign[] };
@@ -26,7 +27,7 @@ export function HomePage() {
   return <div className="market-page">
     <a className="visually-hidden-focusable" href="#main-content">Pular para conteúdo</a>
     <header className="market-header"><div className="container-xl d-flex align-items-center justify-content-between gap-3 py-3 flex-wrap">
-      <Link to="/" className="market-logo" aria-label="Pastry Menu, início"><span>♨</span> Pastry<strong>Menu</strong></Link>
+      <Link to="/" className="market-logo" aria-label="Pastry Menu, início"><BrandLogo onRed /></Link>
       <nav className="market-nav" aria-label="Navegação principal"><Link to="/">Início</Link><Link to={first ? `/lojas/${first}/cardapio` : "/#lojas"}>Cardápio</Link><Link to={first ? `/lojas/${first}/pedidos` : "/#lojas"}>Meus pedidos</Link><Link to={first ? `/lojas/${first}/conta` : "/#lojas"}>Minha Área</Link></nav>
       <div className="d-flex align-items-center gap-3"><Link className="market-cart" to={first ? `/lojas/${first}/carrinho` : "/#lojas"} aria-label="Carrinho"><ShoppingBag size={19}/></Link><Link className="market-login" to={first ? `/lojas/${first}/conta` : "/#lojas"}>{signedIn ? "Minha conta" : "Entrar / Cadastrar"}</Link></div>
     </div></header>

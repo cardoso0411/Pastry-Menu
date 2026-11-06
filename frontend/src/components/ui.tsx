@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { AlertCircle, ShoppingBag, Star } from "lucide-react";
+import { AlertCircle, ShoppingBag } from "lucide-react";
 export const buttonClass =
   "inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-bold text-white transition hover:bg-brand-dark disabled:opacity-50";
 export function Button({
@@ -60,21 +60,19 @@ export function Loading() {
     </p>
   );
 }
-export function Logo() {
+export function BrandLogo({ onRed = false }: { onRed?: boolean }) {
   return (
-    <span className="flex items-center gap-3">
-      <span className="grid size-10 place-items-center rounded-full bg-brand text-gold">
-        <Star fill="currentColor" size={23} />
+    <span className={`brand-lockup ${onRed ? "brand-lockup--on-red" : "brand-lockup--on-light"}`}>
+      <span className="brand-mark">
+        <img src="/pastry-logo.png" alt="" aria-hidden="true" />
       </span>
-      <span className="leading-tight">
-        <strong className="block font-display text-lg">PASTRY</strong>
-        <span className="block text-xs font-bold tracking-[.35em] text-brand">
-          MENU
-        </span>
+      <span className="brand-wordmark" aria-label="Pastry Menu">
+        <span className="brand-pastry">Pastry</span><strong className="brand-menu">Menu</strong>
       </span>
     </span>
   );
 }
+export function Logo() { return <BrandLogo />; }
 export function Title({
   eyebrow,
   children,
