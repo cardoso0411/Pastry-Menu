@@ -11,7 +11,11 @@ npm install
 Copy-Item backend/.env.example backend/.env.backend
 ```
 
+<<<<<<< HEAD
 Se `.env.backend` já existir, edite sem sobrescrever. O backend lê `backend/.env.backend` e, alternativamente, `backend/.env`. Variáveis do processo têm prioridade. Ambos ficam fora do Git.
+=======
+O npm instala as dependências da raiz e dos workspaces `backend` e `frontend`.
+>>>>>>> bdca7fc (adicionar pagina Cardapio)
 
 | Variável | Conteúdo |
 | --- | --- |
@@ -24,6 +28,7 @@ Se `.env.backend` já existir, edite sem sobrescrever. O backend lê `backend/.e
 | `OWNER_EMAIL` | E-mail Google verificado do proprietário inicial |
 | `APP_ORIGIN` | `http://localhost:5173` |
 
+<<<<<<< HEAD
 Para identificar a loja e o proprietário, consulte no Workbench:
 
 ```sql
@@ -32,17 +37,30 @@ SELECT id, nome, email, funcao, ativo FROM usuarios;
 ```
 
 Depois de configurar:
+=======
+Copie `backend/.env.example` para `backend/.env.backend` e configure MySQL, origem do frontend e Google OAuth. Se já houver um arquivo `backend/.env.backend`, edite-o sem sobrescrever. Em um banco existente, execute `npm run db:migrate` para aplicar as alterações incrementais. Não reimporte `database/schema.sql` sobre dados existentes: esse arquivo contém comandos `DROP TABLE`.
+
+A vitrine mostra as lojas ativas cadastradas no banco. A administração da plataforma fica em `/plataforma`, e a administração de cada loja em `/lojas/:slug/admin`.
+
+### 5. Iniciar frontend e backend
+>>>>>>> bdca7fc (adicionar pagina Cardapio)
 
 ```powershell
 npm run db:migrate
 npm run dev
 ```
 
+<<<<<<< HEAD
 Abra **http://localhost:5173** para ver todas as lojas. Cada cardápio usa `/lojas/:slug`, onde `slug` é `estabelecimentos.identificador_url`. A administração da plataforma fica em `/plataforma`; a administração de uma loja, em `/lojas/:slug/admin`. A API roda em `http://127.0.0.1:3001`, pelo proxy do Vite. Use `localhost:5173` para corresponder à origem da API e do Google. Nunca coloque a senha do banco no frontend ou no Git.
 
 ## Login Google e equipe
 
 Configure a tela de consentimento no Google Cloud e crie um cliente OAuth do tipo **Aplicativo da Web**. Autorize as origens JavaScript `http://localhost` e `http://localhost:5173`. Em modo de teste, autorize também as contas usadas para validar. Copie o Client ID para `GOOGLE_CLIENT_ID`. O fluxo usa botão Google com ID token; não precisa de client secret nem callback de redirecionamento. [Documentação oficial do Google](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+=======
+O `concurrently` inicia a API TypeScript em `backend/src/index.ts` na porta 3001 e o Vite na porta indicada no terminal (normalmente 5173). Execute o comando na raiz do projeto. O frontend encaminha `/api` para o backend. Para iniciar cada serviço separadamente, use `npm run dev:backend` ou `npm run dev:frontend`.
+
+Para verificar a compilação e os testes, execute `npm run build` e `npm test`.
+>>>>>>> bdca7fc (adicionar pagina Cardapio)
 
 O backend valida assinatura, audiência, validade e e-mail verificado. A sessão própria dura sete dias; somente o hash do token é guardado no banco. Cookie HttpOnly/SameSite=Lax e verificação de origem protegem as operações de escrita.
 

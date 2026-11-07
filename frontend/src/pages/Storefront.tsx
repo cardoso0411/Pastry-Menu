@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Clock3, Heart, Info, MapPin, Plus, Search, ShoppingBag, Star, Tag, Utensils } from "lucide-react";
 import { api, money, toCents } from "../api";
-import { BrandLogo } from "../components/ui";
 import { useStore } from "../state";
 import type { Product } from "../types";
 import { ProductImage } from "./Menu";
+import { StoreFooter, StoreHeader } from "./StoreChrome";
 import "./storefront.css";
 
 type Campaign = { id: string; titulo: string; descricao: string | null; tipo: string; valor: string; pedido_minimo: string };
@@ -19,7 +19,7 @@ function productPrice(product: Product) {
 export function StorefrontPage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
-  const { menu, menuError, refreshMenu, cart, user } = useStore();
+  const { menu, menuError, refreshMenu } = useStore();
   const [query, setQuery] = useState("");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -52,7 +52,6 @@ export function StorefrontPage() {
   const search = query.trim().toLocaleLowerCase("pt-BR");
   const visibleSections = sections.map(s => ({ ...s, items: s.items.filter(p => `${p.nome} ${p.descricao || ""}`.toLocaleLowerCase("pt-BR").includes(search)) })).filter(s => s.items.length);
   const store = menu?.store;
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   async function toggleFavorite() {
     setFavoriteError("");
@@ -66,13 +65,7 @@ export function StorefrontPage() {
 
   return <div className="storefront-page">
     <a className="visually-hidden-focusable" href="#storefront-main">Pular para conteúdo</a>
-    <header className="storefront-header"><div className="storefront-header-inner">
-      <Link to="/" aria-label="Pastry Menu, início"><BrandLogo onRed /></Link>
-      <nav aria-label="Navegação principal" className="storefront-nav">
-        <Link to="/">Início</Link><Link to={`/lojas/${slug}/cardapio`}>Cardápio</Link><Link to={`/lojas/${slug}/pedidos`}>Meus pedidos</Link><Link to={`/lojas/${slug}/conta`}>Minha Área</Link>
-      </nav>
-      <div className="storefront-header-actions"><Link className="storefront-cart" to={`/lojas/${slug}/carrinho`} aria-label={`Carrinho, ${count} itens`}><ShoppingBag size={19}/><span>{count}</span></Link><Link className="storefront-login" to={`/lojas/${slug}/conta`}>{user ? "Minha conta" : "Entrar / Cadastrar"}</Link></div>
-    </div></header>
+    <StoreHeader slug={slug}/>
     <main id="storefront-main">
       <div className={`storefront-hero ${store?.url_imagem && !imageFailed ? "has-image" : ""}`}>
         {store?.url_imagem && !imageFailed ? <img src={store.url_imagem} alt="" onError={() => setImageFailed(true)}/> : <div className="storefront-hero-placeholder"><Utensils size={88}/></div>}
@@ -111,6 +104,6 @@ export function StorefrontPage() {
         })}</div>
       </div>
     </main>
-    <footer className="storefront-footer"><div className="storefront-footer-inner"><div><BrandLogo onRed/><p>Tradição e paixão por sabores preparados a cada pedido.</p></div><div><h2>Contato</h2>{store?.telefone ? <a href={`tel:${store.telefone.replace(/\D/g, "")}`}>{store.telefone}</a> : <p>Conheça o cardápio da loja.</p>}</div><div><h2>Sua visita</h2><Link to="/">Todas as lojas</Link><Link to={`/lojas/${slug}/pedidos`}>Meus pedidos</Link><Link to={`/lojas/${slug}/conta`}>Minha Área</Link></div></div><div className="storefront-footer-bottom">© {new Date().getFullYear()} Pastry Menu. Todos os direitos reservados.</div></footer>
+    <StoreFooter slug={slug} telephone={store?.telefone}/>
   </div>;
 }

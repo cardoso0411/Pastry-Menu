@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Heart, ShoppingBag, SlidersHorizontal, Star, Utensils, Award, Sandwich, CakeSlice, Coffee } from "lucide-react";
+import { ArrowRight, Heart, ShoppingBag, SlidersHorizontal, Utensils, Award, Sandwich, CakeSlice, Coffee } from "lucide-react";
 import { api, money, toCents } from "../api";
 import { BrandLogo } from "../components/ui";
 
