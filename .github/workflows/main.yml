@@ -1,0 +1,49 @@
+
+name: Pastry Menu - CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Validar Projeto
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # FRONTEND
+      - name: Instalar dependencias Frontend
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Validar Frontend
+        working-directory: ./frontend
+        run: npm run build
+
+      # BACKEND
+      - name: Instalar dependencias Backend
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Validar Backend
+        working-directory: ./backend
+        run: npx tsc --noEmit
+
+      # SEGURANCA
+      - name: Auditoria Frontend
+        working-directory: ./frontend
+        run: npm audit --audit-level=high
+
+      - name: Auditoria Backend
+        working-directory: ./backend
+        run: npm audit --audit-level=high

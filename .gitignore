@@ -1,0 +1,19 @@
+# Credenciais e configurações privadas
+.env
+
+# Dependências
+node_modules/
+
+# Compilações
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# Certificados e chaves
+*.pem
+*.key
+*.p12
+*.pfx
